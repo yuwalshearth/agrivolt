@@ -12,6 +12,7 @@ import pandas as pd
 import folium
 from streamlit_folium import st_folium
 from data import FARMS, MOCK_DATA, get_farm_df, get_impact, fetch_nasa_irradiance
+from pdf_export import build_overview_pdf, build_farm_pdf, build_projection_pdf
 
 st.set_page_config(
     page_title="Agrivoltaics | Earth Sherpa",
@@ -136,12 +137,22 @@ with st.sidebar:
 if page == "Overview":
     with st.spinner("Loading overview..."):
         pass
-    st.markdown("# Agrivoltaics Pilot Overview")
-    st.markdown(
-        "Combining solar panels with active cropland consistently achieves a "
-        "Land Equivalent Ratio above 1.0 — more combined output per hectare "
-        "than either use alone. Below is a summary of tracked pilot installations."
-    )
+    col_title, col_btn = st.columns([5, 1])
+    with col_title:
+        st.markdown("# Agrivoltaics Pilot Overview")
+        st.markdown(
+            "Combining solar panels with active cropland consistently achieves a "
+            "Land Equivalent Ratio above 1.0 — more combined output per hectare "
+            "than either use alone. Below is a summary of tracked pilot installations."
+        )
+    with col_btn:
+        st.markdown("<div style='margin-top:28px'></div>", unsafe_allow_html=True)
+        if st.button("⬇ Export PDF", key="export_overview"):
+            with st.spinner("Generating PDF..."):
+                pdf_bytes = build_overview_pdf()
+            st.download_button("Download Report", pdf_bytes,
+                               file_name="earthsherpa_agrivolt_overview.pdf",
+                               mime="application/pdf", key="dl_overview")
 
     # ── Portfolio headline numbers ────────────────────────────────────────────
     all_impacts = [get_impact(n) for n in FARMS]
@@ -260,9 +271,19 @@ if page == "Overview":
 elif page == "Farm Detail":
     with st.spinner("Loading farm data..."):
         pass
-    st.markdown("# Farm Detail")
 
+    col_title, col_btn = st.columns([5, 1])
+    with col_title:
+        st.markdown("# Farm Detail")
     farm_name = st.selectbox("", list(FARMS.keys()), label_visibility="collapsed")
+    with col_btn:
+        st.markdown("<div style='margin-top:12px'></div>", unsafe_allow_html=True)
+        if st.button("⬇ Export PDF", key="export_farm"):
+            with st.spinner("Generating PDF..."):
+                pdf_bytes = build_farm_pdf(farm_name)
+            st.download_button("Download Report", pdf_bytes,
+                               file_name=f"earthsherpa_{farm_name.split(',')[0].lower().replace(' ', '_')}.pdf",
+                               mime="application/pdf", key="dl_farm")
     info = FARMS[farm_name]
     df = get_farm_df(farm_name)
 
@@ -571,4 +592,18 @@ elif page == "Projections":
         "and local weather. Consult an agrivoltaic engineer for site-specific estimates.",
         icon="ℹ️",
     )
+
+    if st.button("⬇ Export Projection as PDF", key="export_proj"):
+        with st.spinner("Generating PDF..."):
+            pdf_bytes = build_projection_pdf({
+                "area_ha": area_ha, "crop": crop, "country": country,
+                "panel_density": panel_density, "total_kwp": total_kwp,
+                "annual_kwh": annual_kwh, "annual_co2_t": annual_co2_t,
+                "annual_revenue": annual_revenue, "total_cost": total_cost,
+                "loan_years": loan_years, "payback_yr": payback_yr,
+                "lifetime_co2_t": lifetime_co2_t, "carbon_price": carbon_price,
+            })
+        st.download_button("Download Projection Report", pdf_bytes,
+                           file_name="earthsherpa_projection.pdf",
+                           mime="application/pdf", key="dl_proj")
 
